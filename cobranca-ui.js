@@ -192,9 +192,9 @@
     bindAcoes();
     if (window.PrevMes && role !== 'morador') { PrevMes.bind(CB, recarregar); PrevMes.bindBoletos(CB, recarregar, render); }
   }
-  /* V1.31.1 — "Minha cobrança" em destaque no Início para moradores e conselho (o síndico tem "Cobrança mensal" no menu). */
+  /* V1.31.1 — cobrança em destaque no Início ("Minha cobrança" para o morador, "Cobrança mensal" para síndico e conselho). V1.31.2: também para o síndico. */
   window.cobrancaDestaqueInicio = function () {
-    if (!APP.on || role === 'sindico') return '';
+    if (!APP.on) return '';
     return '<button class="cb-destaque" data-go="cobranca" aria-label="Abrir a cobrança do mês"><span class="cb-destaque-ic" aria-hidden="true">💳</span>' +
       '<span class="cb-destaque-tx"><b>' + (role === 'morador' ? 'Minha cobrança' : 'Cobrança mensal') + '</b><small>Valor do mês, boleto e prestação de contas</small></span><span class="cb-destaque-seta" aria-hidden="true">→</span></button>';
   };
