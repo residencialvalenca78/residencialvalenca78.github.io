@@ -66,7 +66,7 @@
       (r.aberta ? '<a class="btn secondary small" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(linkWa(e)) + '">Mandar no WhatsApp</a>' : '') +
       '<button class="btn secondary small" data-eq-editar="' + esc(e.id) + '">Editar</button>' +
       '<button class="btn secondary small" data-eq-encerrar="' + esc(e.id) + '" data-eq-acao="' + (r.aberta ? '1' : '0') + '">' + (r.aberta ? 'Encerrar agora' : 'Reabrir') + '</button>' +
-      (r.total === 0 ? '<button class="btn secondary small" data-eq-excluir="' + esc(e.id) + '">Excluir</button>' : '') + '</div>' : '';
+      '<button class="btn secondary small" style="color:var(--red)" data-eq-excluir="' + esc(e.id) + '" data-eq-resp="' + r.total + '">Excluir</button></div>' : '';
     return '<div class="card" style="margin-bottom:14px"><div class="cardhead"><h2>' + esc(e.pergunta) + '</h2><span class="pill ' + (r.aberta ? 'green' : '') + '">' + (r.aberta ? 'Aberta' : 'Encerrada') + '</span></div>' +
       (e.descricao ? '<p style="white-space:pre-wrap;margin:0 0 10px">' + esc(e.descricao) + '</p>' : '') +
       '<p class="rowmeta" style="margin:0 0 10px">' + prazo + ' · ' + r.total + ' de ' + r.pessoas + (r.pessoas === 1 ? ' pessoa respondeu' : ' pessoas responderam') + '</p>' + corpo + acoes + '</div>';
@@ -126,7 +126,8 @@
       catch (er) { erro(H.msg(er)); }
     }); });
     document.querySelectorAll('[data-eq-excluir]').forEach(b => { b.onclick = () => {
-      if (!confirm('Excluir esta enquete? Ela ainda não tem respostas.')) return;
+      const n = Number(b.dataset.eqResp || 0);
+      if (!confirm(n ? 'Excluir esta enquete? As ' + n + ' resposta' + (n === 1 ? '' : 's') + ' também serão apagadas. Esta ação não pode ser desfeita.\n\nSe quiser só parar a votação, use "Encerrar agora".' : 'Excluir esta enquete? Ela ainda não tem respostas.')) return;
       H.ocupado(b, async () => { try { await rpc('excluir_enquete', { p_id: b.dataset.eqExcluir }); EQ.aviso = 'Enquete excluída.'; limpa(); render(); } catch (er) { erro(H.msg(er)); } });
     }; });
   }

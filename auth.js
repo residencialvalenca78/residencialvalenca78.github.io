@@ -224,7 +224,7 @@
     const nb = $('navbackup'); if (nb) nb.classList.toggle('hide', role !== 'sindico');
     if (typeof labels === 'object') labels.cobranca = role === 'morador' ? 'Minha cobrança' : 'Cobrança mensal';   // boletos: só o síndico; a cobrança por unidade é de todos (cada perfil vê o que lhe cabe)
     const sf = document.querySelector('.sidefoot');
-    if (sf) sf.innerHTML = esc(APP.perfil.nome) + '<br>Versão 1.31.3';
+    if (sf) sf.innerHTML = esc(APP.perfil.nome) + '<br>Versão 1.31.4';
     render();
   }
 
@@ -272,11 +272,11 @@
     else if (APP.avisosErro) corpo = '<div class="empty">' + esc(APP.avisosErro) + '<br><button class="linkbtn" id="vaga-retry">Tentar de novo</button></div>';
     else corpo = APP.avisos.map(a => {
       const st = estadoAviso(a);
-      const pode = st.ativo && (role === 'sindico' || a.criado_por === APP.uid);
+      const dono = role === 'sindico' || a.criado_por === APP.uid, pode = st.ativo && dono;
       return '<div class="listrow"><div class="doticon">🚗</div><div><div class="rowtitle">Uso previsto da vaga de visitante</div>' +
         '<div class="rowmeta">' + fmtData(a.data_uso) + ' · ' + hhmm(a.hora_inicio) + '–' + hhmm(a.hora_fim) + '</div>' +
         '<div class="rowmeta">Responsável: ' + nomeUnidade(a.unidade_id) + (a.observacao ? ' · ' + esc(a.observacao) : '') + '</div></div>' +
-        '<div class="rowright"><span class="pill ' + st.cls + '">' + st.txt + '</span>' + (pode ? '<div><button class="linkbtn" data-vaga-cancel="' + esc(a.id) + '">Cancelar aviso</button></div>' : '') + '</div></div>';
+        '<div class="rowright"><span class="pill ' + st.cls + '">' + st.txt + '</span>' + (dono ? '<div>' + (pode ? '<button class="linkbtn" data-vaga-cancel="' + esc(a.id) + '">Cancelar aviso</button> · ' : '') + '<button class="linkbtn" style="color:var(--red)" data-vaga-excluir="' + esc(a.id) + '">Excluir</button></div>' : '') + '</div></div>';
     }).join('') || '<div class="empty">Ainda não há avisos de uso da vaga.</div>';
     return head('Vaga de visitante', 'Mural de avisos para informar os demais moradores sobre a utilização da única vaga.',
       podeAvisar ? '<button class="btn" id="newvisitor">' + (role === 'sindico' ? '＋ Publicar aviso' : '＋ Avisar uso') + '</button>' : '') +
@@ -287,6 +287,14 @@
   function bindVaga() {
     const nv = $('newvisitor'); if (nv) nv.onclick = formAviso;
     const rt = $('vaga-retry'); if (rt) rt.onclick = () => { APP.avisosOk = false; render(); };
+    document.querySelectorAll('[data-vaga-excluir]').forEach(b => b.onclick = async () => {
+      if (!confirm('Excluir este aviso de uso da vaga? Ele some do mural para todos e não pode ser recuperado.')) return;
+      await ocupado(b, async () => {
+        const r = await APP.sb.rpc('excluir_aviso_vaga', { p_id: b.dataset.vagaExcluir });
+        if (r.error) return alert(msgErro(r.error));
+        APP.avisosOk = false; render();
+      });
+    });
     document.querySelectorAll('[data-vaga-cancel]').forEach(b => b.onclick = async () => {
       if (!confirm('Cancelar este aviso de uso da vaga?')) return;
       await ocupado(b, async () => {
@@ -371,7 +379,8 @@
       '<label>Validade<select class="field" id="cv-dias"><option value="3">3 dias</option><option value="7" selected>7 dias</option><option value="15">15 dias</option><option value="30">30 dias</option></select></label>' +
       '<p id="cv-erro" class="agerro full" role="alert"></p><div class="full"><button class="btn" id="cv-ok">Gerar convite</button></div></form></div>' +
       acessosHtml() +
-      '<div class="card"><div class="cardhead"><h2>Convites enviados</h2></div><div class="list">' + lista + '</div></div>';
+      '<div class="card"><div class="cardhead"><h2>Convites enviados</h2>' + (APP.convitesOk && APP.convites.some(c => c.aceito_em || new Date(c.expira_em) <= new Date()) ? '<button class="linkbtn" id="cv-limpar">🧹 Limpar histórico</button>' : '') + '</div><div class="list">' + lista + '</div>' +
+      (APP.convitesOk && APP.convites.length ? '<p class="smallnote" style="margin:8px 0 0">Limpar histórico apaga os convites já usados, cancelados ou vencidos. Os pendentes continuam valendo e o acesso de quem já entrou não muda.</p>' : '') + '</div>';
   }
   /* ---------------- V1.28: quem tem acesso (síndico) ---------------- */
   async function carregarAcessos() {
@@ -468,6 +477,15 @@
     if (cp) cp.onclick = async () => {
       const t = $('cv-texto'); t.select();
       try { await navigator.clipboard.writeText(t.value); cp.textContent = 'Copiado ✓'; } catch (_) { document.execCommand && document.execCommand('copy'); cp.textContent = 'Copiado ✓'; }
+    };
+    const lp = $('cv-limpar'); if (lp) lp.onclick = async () => {
+      const n = APP.convites.filter(c => c.aceito_em || new Date(c.expira_em) <= new Date()).length;
+      if (!confirm('Apagar ' + n + ' convite' + (n === 1 ? '' : 's') + ' do histórico (já usados, cancelados ou vencidos)?\n\nOs convites pendentes continuam valendo e o acesso de quem já entrou não muda. Esta ação não pode ser desfeita.')) return;
+      await ocupado(lp, async () => {
+        const r = await APP.sb.rpc('limpar_convites', {});
+        if (r.error) return alert(msgErro(r.error));
+        APP.convitesOk = false; render();
+      });
     };
     document.querySelectorAll('[data-cv-cancel]').forEach(b => b.onclick = async () => {
       if (!confirm('Cancelar este convite?')) return;
