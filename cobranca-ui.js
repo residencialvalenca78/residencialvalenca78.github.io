@@ -192,6 +192,17 @@
     bindAcoes();
     if (window.PrevMes && role !== 'morador') { PrevMes.bind(CB, recarregar); PrevMes.bindBoletos(CB, recarregar, render); }
   }
+  /* V1.31.1 — "Minha cobrança" em destaque no Início para moradores e conselho (o síndico tem "Cobrança mensal" no menu). */
+  window.cobrancaDestaqueInicio = function () {
+    if (!APP.on || role === 'sindico') return '';
+    return '<button class="cb-destaque" data-go="cobranca" aria-label="Abrir a cobrança do mês"><span class="cb-destaque-ic" aria-hidden="true">💳</span>' +
+      '<span class="cb-destaque-tx"><b>' + (role === 'morador' ? 'Minha cobrança' : 'Cobrança mensal') + '</b><small>Valor do mês, boleto e prestação de contas</small></span><span class="cb-destaque-seta" aria-hidden="true">→</span></button>';
+  };
+  const cssDestaque = document.createElement('style');
+  cssDestaque.textContent = '.cb-destaque{display:flex;align-items:center;gap:14px;width:100%;margin:0 0 16px;padding:16px 18px;border:0;border-radius:16px;background:var(--brand);color:#fff;text-align:left;cursor:pointer;box-shadow:var(--shadow);font:inherit}' +
+    '.cb-destaque:hover,.cb-destaque:focus-visible{filter:brightness(1.08);outline:3px solid rgba(23,82,95,.25);outline-offset:2px}.cb-destaque-ic{font-size:28px;line-height:1}' +
+    '.cb-destaque-tx{flex:1;display:flex;flex-direction:column;gap:3px}.cb-destaque-tx b{font-size:18px}.cb-destaque-tx small{font-size:13px;opacity:.9}.cb-destaque-seta{font-size:22px;font-weight:700}';
+  document.head.appendChild(cssDestaque);
   const renderAnterior = window.render;
   window.render = function () {
     if (APP.on && page !== 'cobranca' && CB.visivel && role !== 'sindico') { CB.visivel = false; para(); limpa(); }

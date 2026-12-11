@@ -71,7 +71,7 @@
     const f = ing.fundo || {}, ant = (() => { const d = new Date(Date.UTC(Number(comp.slice(0, 4)), Number(comp.slice(5, 7)) - 2, 1)); return MESES[d.getUTCMonth()] + '/' + d.getUTCFullYear(); })();
     mod.fundo = { titulo: 'FUNDO DE OBRAS — SALDO DA APLICAÇÃO FINANCEIRA', anterior_rotulo: 'Saldo anterior (' + ant + ')', anterior_centavos: f.saldo_inicial_centavos == null ? null : Number(f.saldo_inicial_centavos),
       depositos_rotulo: '(+) Depósito realizado em ' + ABREV[Number(comp.slice(5, 7)) - 1].toLowerCase() + '/' + comp.slice(2, 4), depositos_centavos: Number(f.depositos_centavos || 0),
-      resgates_rotulo: '(−) Resgates do mês', resgates_centavos: Number(f.resgates_centavos || 0), rendimentos_rotulo: '(+) Rendimentos do mês', rendimentos_centavos: Number(f.rendimento_centavos || 0) };
+      resgates_rotulo: '(-) Resgates do mês', resgates_centavos: Number(f.resgates_centavos || 0), rendimentos_rotulo: '(+) Rendimentos do mês', rendimentos_centavos: Number(f.rendimento_centavos || 0) };
     mod.local = mod.local || MODELO_PADRAO.local; mod.assinatura = mod.assinatura || ing.sindico || '';
     mod.data_emissao = hoje();
     mod.conferencia = { receitas_livro: (ing.categorias || []).filter(x => x.tipo === 'receita').reduce((s, x) => s + Number(x.valor_centavos), 0),
@@ -193,9 +193,17 @@
     if (!pdfLib) pdfLib = (window.jspdf ? Promise.resolve() : s('./vendor/jspdf.umd.min.js')).then(() => window.jspdf.jsPDF.API.autoTable ? null : s('./vendor/jspdf.plugin.autotable.min.js')).catch(e => { pdfLib = null; throw e; });
     return pdfLib;
   }
+  /* A fonte padrão do PDF (Helvetica/WinAnsi) não tem alguns símbolos, como o sinal de menos '−' (U+2212):
+     sem esta troca o jsPDF imprime a linha letra por letra e o texto vaza da célula. */
+  const WINANSI = /[^\x00-\xFF\u20AC\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\u017D\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\u017E\u0178]/g;
+  const textoPdf = t => String(t).replace(/[\u2212\u2010\u2011\u2012\u2043]/g, '-').replace(/[\u00A0\u2007\u202F]/g, ' ').replace(WINANSI, '');
+  const limparPdf = o => Array.isArray(o) ? o.map(limparPdf) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, limparPdf(v)])) : typeof o === 'string' ? textoPdf(o) : o;
   async function gerarPdf(d) {
     await carregarPdfLib();
+    if (window.PdfFonte) window.PdfFonte();
+    d = limparPdf(d);
     const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), W = doc.internal.pageSize.getWidth(), M = 12;
+    if (window.PdfFonte) window.PdfFonte(doc);
     const AZUL = [31, 56, 100], AZUL2 = [47, 84, 150], CINZA = [217, 217, 217], CLARO = [242, 242, 242], SUB = [68, 114, 196];
     const plano = ls => { const out = []; (ls || []).forEach(l => { out.push({ l, sub: false }); (l.filhos || []).forEach(f => out.push({ l: f, sub: true })); }); return out; };
     const R = plano(d.receitas), D = plano(d.despesas), n = Math.max(R.length, D.length, 10);
@@ -223,7 +231,7 @@
     const linhasFundo = [[{ content: f.titulo || 'FUNDO DE OBRAS', colSpan: 2, styles: { halign: 'center', fillColor: [128, 128, 128], textColor: 255, fontStyle: 'bold' } }],
       [{ content: f.anterior_rotulo || 'Saldo anterior', styles: { halign: 'right' } }, { content: f.anterior_centavos == null ? '—' : r$(f.anterior_centavos), styles: { halign: 'right' } }],
       [{ content: f.depositos_rotulo || '(+) Depósitos', styles: { halign: 'right' } }, { content: r$(f.depositos_centavos), styles: { halign: 'right' } }]];
-    if (Number(f.resgates_centavos)) linhasFundo.push([{ content: f.resgates_rotulo || '(−) Resgates', styles: { halign: 'right' } }, { content: '-' + r$(f.resgates_centavos), styles: { halign: 'right' } }]);
+    if (Number(f.resgates_centavos)) linhasFundo.push([{ content: f.resgates_rotulo || '(-) Resgates', styles: { halign: 'right' } }, { content: '-' + r$(f.resgates_centavos), styles: { halign: 'right' } }]);
     linhasFundo.push([{ content: f.rendimentos_rotulo || '(+) Rendimentos', styles: { halign: 'right' } }, { content: r$(f.rendimentos_centavos), styles: { halign: 'right' } }]);
     linhasFundo.push(barra('(=) SALDO FUNDO DE OBRAS', sf == null ? '—' : r$(sf), AZUL, 255));
     doc.autoTable({ startY: y, margin: { left: M, right: M }, theme: 'grid', tableWidth: W - 2 * M, styles: { fontSize: 7.8, cellPadding: 1.4, lineColor: [190, 190, 190], lineWidth: 0.15, textColor: 20 },

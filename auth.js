@@ -224,7 +224,7 @@
     const nb = $('navbackup'); if (nb) nb.classList.toggle('hide', role !== 'sindico');
     if (typeof labels === 'object') labels.cobranca = role === 'morador' ? 'Minha cobrança' : 'Cobrança mensal';   // boletos: só o síndico; a cobrança por unidade é de todos (cada perfil vê o que lhe cabe)
     const sf = document.querySelector('.sidefoot');
-    if (sf) sf.innerHTML = esc(APP.perfil.nome) + '<br>Versão 1.31.0';
+    if (sf) sf.innerHTML = esc(APP.perfil.nome) + '<br>Versão 1.31.1';
     render();
   }
 
@@ -234,6 +234,7 @@
     if (APP.on && role !== 'sindico' && ['boletos'].includes(page)) page = 'inicio';
     if (page === 'contaspagar' && (!APP.on || role === 'morador')) page = 'financeiro';
     if (APP.on && role !== 'sindico' && ['contaspagar', 'contasreceber', 'aplicacao', 'previsao', 'categorias', 'convites', 'backup', 'prestacao'].includes(page)) page = 'financeiro';   // V1.29: abas por perfil   // contas a pagar: só síndico e conselho   // rota protegida (cobrança/boletos)
+    if (APP.on && role === 'morador' && page === 'financeiro') page = 'dashboard';   // V1.31.1: Livro-caixa só para síndico e conselho
     renderOrig();
     if (!APP.on) return;
     if (role !== 'sindico') document.querySelectorAll('[data-go="boletos"]').forEach(e => e.remove());

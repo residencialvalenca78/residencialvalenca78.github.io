@@ -305,7 +305,8 @@
   // As duas telas (livro-caixa e dashboard) ganham as mesmas abas no topo; o menu continua com um único item "Financeiro".
   // V1.17: terceira aba "Contas a pagar"; V1.18: quarta aba "Categorias" (categorias.js). Antes: "Contas a pagar" (contas-pagar.js), só com login e para síndico e conselho.
   function abas() {
-    const itens = [['financeiro', '◫ Livro-caixa'], ['dashboard', '▤ Dashboard']];
+    // V1.31.1: morador não vê o Livro-caixa (só síndico e conselho)
+    const itens = (ligado() && role === 'morador' ? [] : [['financeiro', '◫ Livro-caixa']]).concat([['dashboard', '▤ Dashboard']]);
     // V1.29: síndico vê todas as abas; conselho e moradores, além do livro-caixa e do dashboard, só o DRE
     const todas = [['contasPagarPage', 'contaspagar', '☰ Contas a pagar'], ['contasReceberPage', 'contasreceber', '☰ Contas a receber'], ['aplicacaoPage', 'aplicacao', '◎ Aplicação'],
       ['previsaoPage', 'previsao', '◷ Previsão'], ['drePage', 'dre', '▥ DRE'], ['prestacaoPage', 'prestacao', '▤ Prestação de contas'], ['categoriasFinPage', 'categorias', '☷ Categorias']];

@@ -56,3 +56,25 @@
     '@media(max-width:650px){.df-abas{flex-wrap:nowrap!important;overflow-x:auto;-webkit-overflow-scrolling:touch}.df-abas button{flex:none!important;white-space:nowrap}}';
   document.head.appendChild(css);
 })();
+
+/* V1.31.1 — Relatórios em PDF (prestação de contas, previsão): a fonte padrão do jsPDF (Helvetica/WinAnsi) não tem
+   símbolos como o sinal de menos '−' (U+2212), setas ou emojis. Com eles o jsPDF imprime a linha letra por letra e o
+   texto vaza da célula. PdfFonte() troca esses caracteres antes de medir e de escrever qualquer texto do PDF. */
+(function () {
+  'use strict';
+  const FORA = /[^\x00-\xFF€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/g;
+  const texto = t => String(t).replace(/[−‐‑‒⁃]/g, '-').replace(/[   ]/g, ' ').replace(/[→⇒]/g, '->').replace(FORA, '');
+  const limpa = t => typeof t === 'string' ? texto(t) : Array.isArray(t) ? t.map(limpa) : t;
+  window.PdfTexto = texto;
+  const feitos = new WeakSet();   // o jsPDF copia o que está em jsPDF.API para cada documento, por isso a marca fica fora do objeto
+  const embrulha = alvo => {
+    if (!alvo || feitos.has(alvo)) return;
+    ['text', 'splitTextToSize', 'getTextWidth', 'getStringUnitWidth'].forEach(n => {
+      const o = alvo[n]; if (typeof o !== 'function') return;
+      alvo[n] = function (a, ...r) { return o.call(this, limpa(a), ...r); };
+    });
+    feitos.add(alvo);
+  };
+  // PdfFonte() ajusta o jsPDF; PdfFonte(doc) ajusta também um documento já criado (o jsPDF põe text() no próprio documento).
+  window.PdfFonte = function (doc) { const J = window.jspdf && window.jspdf.jsPDF; if (J) embrulha(J.API); if (doc) embrulha(doc); };
+})();

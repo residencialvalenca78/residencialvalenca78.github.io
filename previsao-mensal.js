@@ -160,10 +160,12 @@
   }
   async function gerarPdf(CB) {
     await carregarPdfLib();
+    if (window.PdfFonte) window.PdfFonte();
     const p = CB.pm, a = p.agua || {}, g = p.gas || {}, un = p.unidades || [];
     const gerais = CB.pmItens.filter(i => i.secao === 'geral'), parc = CB.pmItens.filter(i => i.secao === 'parcelado');
     const r = c => reais(c).replace(/ /g, ' ');
     const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+    if (window.PdfFonte) window.PdfFonte(doc);
     const W = doc.internal.pageSize.getWidth(), M = 14, COR = [31, 95, 91], CLARO = [234, 243, 242];
     // cabeçalho
     doc.setFillColor(...COR); doc.rect(0, 0, W, 30, 'F');
