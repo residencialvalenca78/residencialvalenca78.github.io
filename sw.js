@@ -1,6 +1,6 @@
 /* Service worker do app. V1.12.1: REDE PRIMEIRO (sempre a versão publicada; o cache só serve offline) e instalação que ignora o cache HTTP
    (o GitHub Pages guarda arquivos por até 10 min; sem 'reload' o cache novo nascia com arquivos velhos). */
-const CACHE='condominio-shell-v1-31-4';
+const CACHE='condominio-shell-v1-32-0';
 const ASSETS=['./','./index.html','./cobranca.js','./boleto.js','./auth.js','./caixa.js','./ofx.js','./extrato.js','./cobranca-ui.js','./dashboard-fin.js','./contas-pagar.js','./categorias.js','./fin-comum.js','./previsao-mensal.js','./boletos-ui.js','./avisos-ui.js','./documentos-ui.js','./ocorrencias-ui.js','./manutencao-ui.js','./enquetes-ui.js','./backup-ui.js','./notificacoes-ui.js','./prestacao-ui.js','./contas-receber.js','./aplicacao.js','./previsao.js','./dre.js','./config.js','./vendor/supabase.js','./vendor/jspdf.umd.min.js','./vendor/jspdf.plugin.autotable.min.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

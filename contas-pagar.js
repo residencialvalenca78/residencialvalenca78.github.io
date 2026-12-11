@@ -15,7 +15,10 @@
   const hoje = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
   const somaDias = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const centCampo = c => String(Math.floor(Number(c) / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + String(Number(c) % 100).padStart(2, '0');
-  const COLS = 'id,fornecedor,descricao,categoria,valor_centavos,vencimento,numero_documento,observacao,grupo_id,parcela,total_parcelas,status,lancamento_id,pago_em,motivo_cancelamento,criado_em,paga_pela_aplicacao';
+  const COLS = 'id,fornecedor,descricao,categoria,valor_centavos,vencimento,numero_documento,observacao,grupo_id,parcela,total_parcelas,status,lancamento_id,pago_em,motivo_cancelamento,criado_em,paga_pela_aplicacao,recorrente';
+  // V1.32: conta recorrente (uma por mês) mostra o mês de referência em vez de "parcela x de n"
+  const MESES_CP = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const refConta = r => r.recorrente ? ' · 🔁 recorrente (' + MESES_CP[Number(String(r.vencimento).slice(5, 7)) - 1] + '/' + String(r.vencimento).slice(0, 4) + ')' : r.parcela ? ' · parcela ' + Number(r.parcela) + ' de ' + Number(r.total_parcelas) : '';
 
   labels.contaspagar = 'Financeiro · Contas a pagar';
 
@@ -82,7 +85,7 @@
     return '<div class="tablewrap"><table><thead><tr><th>Vencimento</th><th>Descrição</th><th>Categoria</th><th class="amount">Valor</th><th>Situação</th>' + (a ? '<th>Ação</th>' : '') + '</tr></thead><tbody>' +
       lista.map(r => {
         const st = situacao(r), l = r.lancamento_id && CP.lanc[r.lancamento_id];
-        const meta = (r.paga_pela_aplicacao ? ' <span class="pill" title="Não entra na previsão orçamentária">paga pela aplicação</span>' : '') + '<div class="rowmeta">' + esc(r.fornecedor) + (r.parcela ? ' · parcela ' + Number(r.parcela) + ' de ' + Number(r.total_parcelas) : '') + (r.numero_documento ? ' · Documento: ' + esc(r.numero_documento) : '') + '</div>' +
+        const meta = (r.paga_pela_aplicacao ? ' <span class="pill" title="Não entra na previsão orçamentária">paga pela aplicação</span>' : '') + '<div class="rowmeta">' + esc(r.fornecedor) + refConta(r) + (r.numero_documento ? ' · Documento: ' + esc(r.numero_documento) : '') + '</div>' +
           (r.observacao ? '<div class="rowmeta">' + esc(r.observacao) + '</div>' : '') +
           (r.status === 'paga' ? '<div class="rowmeta">✔ Paga em ' + fmtData(r.pago_em) + (l ? ' · livro-caixa: ' + esc(l.descricao) + ' (' + reais(l.valor_centavos) + ')' : '') + '</div>' : '') +
           (l && l.estornado_em ? '<div class="rowmeta" style="color:var(--red)">⚠ O lançamento desta baixa foi estornado em ' + fmtData(l.estornado_em) + '. Desfaça a baixa e ligue ao pagamento correto.</div>' : '') +
@@ -96,7 +99,7 @@
   /* celular: cartões em vez da tabela larga (vencimento, valor e situação sempre visíveis) */
   function detalhes(r) {
     const l = r.lancamento_id && CP.lanc[r.lancamento_id];
-    return '<div class="rowmeta">' + esc(r.fornecedor) + (r.parcela ? ' · parcela ' + Number(r.parcela) + ' de ' + Number(r.total_parcelas) : '') + ' · ' + esc(r.categoria) + '</div>' +
+    return '<div class="rowmeta">' + esc(r.fornecedor) + refConta(r) + ' · ' + esc(r.categoria) + '</div>' +
       (r.paga_pela_aplicacao ? '<div class="rowmeta"><span class="pill">paga pela aplicação</span> fora da previsão</div>' : '') +
       (r.numero_documento ? '<div class="rowmeta">Documento: ' + esc(r.numero_documento) + '</div>' : '') +
       (r.status === 'paga' ? '<div class="rowmeta">✔ Paga em ' + fmtData(r.pago_em) + (l ? ' · ' + esc(l.descricao) : '') + '</div>' : '') +
@@ -125,7 +128,7 @@
   function contasPagarPage() {
     sessao();
     const sub = adm() ? 'Boletos e parcelas que ainda vão vencer. O saldo só muda quando a conta recebe baixa.' : 'Previsão de pagamentos do condomínio (somente leitura).';
-    const novo = adm() ? '<button class="btn" id="cp-novo">＋ Nova conta a pagar</button>' : '';
+    const novo = adm() ? '<button class="btn secondary" id="cp-rec">🔁 Conta recorrente</button> <button class="btn" id="cp-novo">＋ Nova conta a pagar</button>' : '';
     if (!pode()) return head('Financeiro', 'Contas a pagar') + abasHtml() + '<div class="notice">Acesso restrito ao síndico e ao conselho.</div>';
     if (!vis()) return head('Financeiro', sub) + abasHtml() + '<div class="card"><div class="empty"><div style="font-size:30px">🔒</div>Os valores das contas a pagar estão ocultos.<br><br><button class="btn" id="cp-mostrar">Mostrar valores</button><p class="smallnote">Voltam a ficar ocultos ao sair desta tela, ao minimizar o aplicativo ou após 2 minutos sem uso.</p></div></div>';
     if (!CP.ok && !CP.carregando) carregar();
@@ -202,10 +205,51 @@
       });
     };
   }
+  /* V1.32: contas recorrentes — uma conta por mês (água, energia, contabilidade, conservadora, DARF...) */
+  function formRecorrente() {
+    const h = hoje(), y = Number(h.slice(0, 4)), m = Number(h.slice(5, 7)), fimEx = (m >= 7 ? y + 1 : y) + '-06';
+    H().modal('<div class="cardhead"><h2>🔁 Conta recorrente</h2><button class="linkbtn" id="cp-x">Fechar ×</button></div>' +
+      '<p class="smallnote" style="margin-top:0">Cria uma conta por mês, com o mesmo dia de vencimento. Serve para lembrar e dar baixa: <b>não entra no previsto do DRE</b>, porque essas despesas já estão na previsão orçamentária. Se o valor variar (água, energia), ajuste o valor real na hora da baixa.</p>' +
+      '<form id="cp-f" class="formgrid"><label class="full">Fornecedor<input class="field" id="cp-ff" maxlength="120" required placeholder="Ex.: Copasa"></label>' +
+      '<label class="full">Descrição<input class="field" id="cp-fx" maxlength="120" required placeholder="Ex.: Água e esgoto"></label>' +
+      '<label>Categoria<select class="field" id="cp-fc">' + categorias('Água e esgoto') + '</select></label>' +
+      '<label>Valor mensal (R$)<input class="field" id="cp-fv" inputmode="decimal" placeholder="0,00" required></label>' +
+      '<label>Dia do vencimento<input class="field" id="cp-fd" type="number" min="1" max="31" value="10" required></label>' +
+      '<label>Primeiro mês<input class="field" id="cp-fi" type="month" value="' + h.slice(0, 7) + '" required></label>' +
+      '<label>Último mês<input class="field" id="cp-ft" type="month" value="' + fimEx + '" required></label>' +
+      '<label class="full">Observação (opcional)<input class="field" id="cp-fo" maxlength="300"></label>' +
+      '<p class="smallnote full" id="cp-prev"></p><p id="cp-erro" class="agerro full" role="alert"></p><div class="full"><button class="btn" id="cp-ok">Criar contas</button></div></form>');
+    $('cp-x').onclick = H().fechar;
+    const meses = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7)) + 1;
+    const ler = () => {
+      const c = window.parseCentavos($('cp-fv').value), dia = parseInt($('cp-fd').value, 10), i = $('cp-fi').value, t = $('cp-ft').value;
+      if (!c || c <= 0) return { erro: 'Informe o valor mensal, por exemplo 1.082,02.' };
+      if (!(dia >= 1 && dia <= 31)) return { erro: 'Informe o dia do vencimento (1 a 31).' };
+      if (!/^\d{4}-\d{2}$/.test(i) || !/^\d{4}-\d{2}$/.test(t)) return { erro: 'Informe o primeiro e o último mês.' };
+      const n = meses(i, t); if (n < 1) return { erro: 'O último mês deve ser depois do primeiro.' }; if (n > 36) return { erro: 'Cadastre no máximo 36 meses de uma vez.' };
+      return { c, dia, i, t, n };
+    };
+    const nome = ym => MESES_CP[Number(ym.slice(5, 7)) - 1] + '/' + ym.slice(0, 4);
+    const prev = () => { const r = ler(); $('cp-prev').textContent = r.erro ? '' : r.n + (r.n === 1 ? ' conta' : ' contas') + ' de ' + reais(r.c) + ', todo dia ' + r.dia + ', de ' + nome(r.i) + ' a ' + nome(r.t) + (r.dia > 28 ? ' (em mês mais curto, vence no último dia)' : '') + '.'; };
+    ['cp-fv', 'cp-fd', 'cp-fi', 'cp-ft'].forEach(id => { $(id).addEventListener('input', prev); $(id).addEventListener('change', prev); }); prev();
+    $('cp-f').onsubmit = ev => {
+      ev.preventDefault(); const erro = m => { $('cp-erro').textContent = m; };
+      if (!$('cp-ff').value.trim()) return erro('Informe o fornecedor.');
+      if (!$('cp-fx').value.trim()) return erro('Informe a descrição.');
+      const r = ler(); if (r.erro) return erro(r.erro);
+      H().ocupado($('cp-ok'), async () => {
+        const q = await APP.sb.rpc('cadastrar_contas_recorrentes', { p_fornecedor: $('cp-ff').value.trim(), p_descricao: $('cp-fx').value.trim(), p_categoria: $('cp-fc').value,
+          p_observacao: $('cp-fo').value.trim() || null, p_valor_centavos: r.c, p_dia: r.dia, p_inicio: r.i + '-01', p_fim: r.t + '-01' });
+        if (q.error) return erro(H().msg(q.error));
+        CP.aviso = r.n + ' contas recorrentes criadas (' + $('cp-ff').value.trim() + ', ' + nome(r.i) + ' a ' + nome(r.t) + ').'; CP.filtro = 'a_pagar';
+        H().fechar(); recarregar();
+      });
+    };
+  }
   function formEditar(id) {
     const c = CP.rows.find(r => r.id === id); if (!c) return;
     H().modal('<div class="cardhead"><h2>Editar conta a pagar</h2><button class="linkbtn" id="cp-x">Fechar ×</button></div>' +
-      (c.parcela ? '<p class="smallnote" style="margin-top:0">Parcela ' + Number(c.parcela) + ' de ' + Number(c.total_parcelas) + '. A edição vale só para esta parcela.</p>' : '') +
+      (c.recorrente ? '<p class="smallnote" style="margin-top:0">Conta recorrente' + refConta(c).replace(' · 🔁 recorrente', '') + '. A edição vale só para este mês.</p>' : c.parcela ? '<p class="smallnote" style="margin-top:0">Parcela ' + Number(c.parcela) + ' de ' + Number(c.total_parcelas) + '. A edição vale só para esta parcela.</p>' : '') +
       '<form id="cp-f" class="formgrid"><label class="full">Fornecedor<input class="field" id="cp-ff" maxlength="120" required value="' + esc(c.fornecedor) + '"></label>' +
       '<label class="full">Descrição<input class="field" id="cp-fx" maxlength="120" required value="' + esc(c.descricao) + '"></label>' +
       '<label>Categoria<select class="field" id="cp-fc">' + categorias(c.categoria) + '</select></label>' +
@@ -239,7 +283,7 @@
   async function formBaixa(id) {
     const c = CP.rows.find(r => r.id === id); if (!c) return;
     const titulo = '<div class="cardhead"><h2>Dar baixa</h2><button class="linkbtn" id="cp-x">Fechar ×</button></div>' +
-      '<p class="smallnote" style="margin-top:0"><b>' + esc(c.descricao) + '</b>' + (c.parcela ? ' · parcela ' + Number(c.parcela) + '/' + Number(c.total_parcelas) : '') + '<br>' + esc(c.fornecedor) + ' · ' + reais(c.valor_centavos) + ' · vencimento ' + fmtData(c.vencimento) + '</p>';
+      '<p class="smallnote" style="margin-top:0"><b>' + esc(c.descricao) + '</b>' + refConta(c) + '<br>' + esc(c.fornecedor) + ' · ' + reais(c.valor_centavos) + ' · vencimento ' + fmtData(c.vencimento) + '</p>';
     H().modal(titulo + '<div class="empty">Procurando o pagamento no livro-caixa…</div>'); $('cp-x').onclick = H().fechar;
     const q = await APP.sb.rpc('lancamentos_para_baixa', { p_id: id });
     if (!document.getElementById('cxmodal')) return;   // janela fechada durante a busca
@@ -310,6 +354,7 @@
     const rt = $('cp-retry'); if (rt) rt.onclick = recarregar;
     const ax = $('cp-aviso-x'); if (ax) ax.onclick = () => { CP.aviso = ''; render(); };
     const nv = $('cp-novo'); if (nv && adm()) nv.onclick = formNova;
+    const rc = $('cp-rec'); if (rc && adm()) rc.onclick = formRecorrente;
     const acoes = () => {
       if (!adm()) return;
       document.querySelectorAll('[data-cp-baixa]').forEach(b => { b.onclick = () => formBaixa(b.dataset.cpBaixa); });

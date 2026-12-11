@@ -224,7 +224,7 @@
     const nb = $('navbackup'); if (nb) nb.classList.toggle('hide', role !== 'sindico');
     if (typeof labels === 'object') labels.cobranca = role === 'morador' ? 'Minha cobrança' : 'Cobrança mensal';   // boletos: só o síndico; a cobrança por unidade é de todos (cada perfil vê o que lhe cabe)
     const sf = document.querySelector('.sidefoot');
-    if (sf) sf.innerHTML = esc(APP.perfil.nome) + '<br>Versão 1.31.4';
+    if (sf) sf.innerHTML = esc(APP.perfil.nome) + '<br>Versão 1.32.0';
     render();
   }
 
