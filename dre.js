@@ -128,8 +128,11 @@
     const salva = ST.fechados; ST.fechados = {};
     const corpo = ((ST.modo === 'mensal' ? tabelaMensal() : tabelaComparativa()) + (ST.modo === 'mensal' ? tabelaFundo() : tabelaFundo(filtroPeriodo()[0])).replace(/<div class="card"[^>]*><div class="cardhead"><h2>([^<]*)<\/h2><\/div>/, '<h3 style="margin:16px 0 6px">$1</h3>')).replace(/<button[^>]*>([▸▾] )?/g, '').replace(/<\/button>/g, '');
     ST.fechados = salva;
-    FU.imprimir(titulo, '<style>table{border-collapse:collapse;width:100%;font-size:10px}td,th{border-bottom:1px solid #bbb;padding:3px 4px;text-align:left}.amount{text-align:right}.fu-sub td,.fu-tot td,.fu-sec td{font-weight:700}.fu-sec td{background:#eee}.fu-cat td:first-child{padding-left:14px}.muted{color:#999}</style>' + corpo +
-      '<p style="font-size:10px;margin-top:10px">Regime de caixa. Movimentação da aplicação (fundo de reserva) fora do resultado, mostrada à parte. Valores do livro-caixa do sistema.</p>');
+    let corpoP = corpo.replace(/<h3 style="[^"]*">/g, '<h2>').replace(/<\/h3>/g, '</h2>');
+    if (ST.modo === 'mensal') corpoP = corpoP.replace(/R\$(\s|&nbsp;)/g, '');   // 14 colunas: sem o "R$" em cada célula
+    FU.imprimir(titulo, corpoP, {
+      sub: 'Demonstração do resultado · regime de caixa' + (ST.modo === 'mensal' ? ' · valores em R$' : ''), paisagem: ST.modo === 'mensal', compacto: ST.modo === 'mensal',
+      nota: 'Regime de caixa. A movimentação da aplicação (fundo de reserva) fica fora do resultado e aparece à parte, em “Aplicação — Fundo de Obras”. Valores do livro-caixa do sistema.' });
   }
   function bind() {
     const mo = $('dre-mostrar'); if (mo) mo.onclick = () => { ST.visivel = true; ST.ok = false; render(); };

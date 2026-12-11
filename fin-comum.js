@@ -42,10 +42,51 @@
       const b = bindPage; bindPage = function () { b(); if (page === nome) { document.querySelectorAll('[data-page="financeiro"]').forEach(x => x.classList.add('active')); fnBind(); } };
     },
     aviso: (st, id) => st.aviso ? '<div class="card" style="margin-bottom:18px"><p style="margin:0 0 8px">' + FU.esc(st.aviso) + '</p><button class="linkbtn" id="' + id + '">Dispensar</button></div>' : '',
-    imprimir: (titulo, corpo) => {
-      const html = '<div style="font:12px/1.45 Arial,sans-serif;color:#000;padding:14px"><h1 style="font-size:18px;margin:0 0 2px">' + FU.esc(titulo) + '</h1>' +
-        '<p style="margin:0 0 12px">Edifício Valença · gerado em ' + new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) + (APP.perfil ? ' por ' + FU.esc(APP.perfil.nome) : '') + '</p>' + corpo + '</div>';
+    /* V1.31.3 — modelo único dos relatórios impressos (Livro-caixa, DRE, Boletos):
+       cabeçalho com o nome do condomínio, quadros de resumo, tabelas com faixa colorida e rodapé com assinatura.
+       op: { sub, kpis: [[rótulo, valor, 'pos'|'neg'|'destaque']], paisagem, compacto, nota, assinatura } */
+    relatorio: (titulo, corpo, op) => {
+      op = op || {};
+      const e = FU.esc, quando = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
+      const kpis = (op.kpis || []).length ? '<div class="rl-kpis">' + op.kpis.map(k => '<div class="rl-kpi ' + (k[2] || '') + '"><small>' + e(k[0]) + '</small><b>' + k[1] + '</b></div>').join('') + '</div>' : '';
+      const assin = op.assinatura === false ? '' : '<div class="rl-assin"><div>' + e(op.assinatura || (APP.perfil ? APP.perfil.nome : '')) + '<br><small>Síndica · Edifício Valença</small></div></div>';
+      return '<style>' + FU.cssRelatorio(op.paisagem) + '</style><div class="rl' + (op.compacto ? ' compacto' : '') + '">' +
+        '<div class="rl-topo"><div><div class="rl-cond">Condomínio do Edifício Valença · CNPJ 03.166.513/0001-65</div><div class="rl-tit">' + e(titulo) + '</div>' + (op.sub ? '<div class="rl-sub">' + e(op.sub) + '</div>' : '') + '</div>' +
+        '<div class="rl-meta">Emitido em ' + e(quando) + (APP.perfil ? '<br>por ' + e(APP.perfil.nome) : '') + '</div></div>' +
+        kpis + corpo + (op.nota ? '<p class="rl-nota">' + op.nota + '</p>' : '') + assin +
+        '<div class="rl-rodape"><span>Sistema Valença · residencialvalenca78.github.io</span><span>Documento gerado pelo sistema de gestão do condomínio</span></div></div>';
+    },
+    cssRelatorio: paisagem => '@page{size:A4' + (paisagem ? ' landscape' : '') + ';margin:11mm 12mm}' +
+      '#printarea *{-webkit-print-color-adjust:exact;print-color-adjust:exact;box-sizing:border-box}' +
+      '.rl{font:11px/1.45 "Segoe UI",Roboto,Arial,sans-serif;color:#1d2b2f;padding:0}' +
+      '.rl-topo{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-bottom:3px solid #17525f;padding-bottom:8px;margin-bottom:12px}' +
+      '.rl-cond{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:#17525f;font-weight:700}' +
+      '.rl-tit{font-size:19px;font-weight:800;color:#0f3a44;margin-top:3px}.rl-sub{color:#5b6b70;font-size:11px;margin-top:1px}' +
+      '.rl-meta{text-align:right;font-size:9px;color:#5b6b70;white-space:nowrap}' +
+      '.rl-kpis{display:flex;gap:8px;margin:0 0 14px}.rl-kpi{flex:1;border:1px solid #d6e2e0;border-radius:8px;padding:7px 10px;background:#f4f8f7;min-width:0}' +
+      '.rl-kpi small{display:block;font-size:8.5px;text-transform:uppercase;letter-spacing:.06em;color:#5b6b70}.rl-kpi b{display:block;font-size:14px;margin-top:2px;white-space:nowrap}' +
+      '.rl-kpi.pos b{color:#1e7a46}.rl-kpi.neg b{color:#b3261e}.rl-kpi.destaque{background:#17525f;border-color:#17525f;color:#fff}.rl-kpi.destaque small{color:#cfe3e0}' +
+      '.rl h2,.rl h3{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#17525f;margin:16px 0 6px;border-left:4px solid #17525f;padding-left:7px;break-after:avoid}' +
+      '.rl table{width:100%;border-collapse:collapse;font-size:10px;margin-bottom:4px}.rl thead{display:table-header-group}.rl tr{break-inside:avoid}' +
+      '.rl th{background:#17525f;color:#fff;font-weight:700;text-align:left;padding:5px 7px;border:0}' +
+      '.rl td{padding:4px 7px;border:0;border-bottom:1px solid #e3eceb;vertical-align:top}.rl tbody tr:nth-child(even) td{background:#f7faf9}' +
+      '.rl .n,.rl .amount{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.rl .pos,.rl .fu-pos{color:#1e7a46}.rl .neg,.rl .fu-neg{color:#b3261e}.rl .muted{color:#9aa7aa}' +
+      '.rl tr.tot td,.rl .fu-tot td,.rl tfoot td{font-weight:800;border-top:2px solid #17525f;background:#eef4f3!important}' +
+      '.rl .fu-sec td{font-weight:800;font-size:9.5px;letter-spacing:.05em;color:#0f3a44;background:#dfeae8!important}.rl .fu-sub td{font-weight:700;background:#f1f6f5!important}' +
+      '.rl .fu-cat td:first-child{padding-left:16px}.rl .vazio{text-align:center;color:#7b8a8e;font-style:italic;padding:10px}' +
+      '.rl div{overflow:visible!important;max-height:none!important}.rl table{min-width:0!important}.rl th{background:#17525f!important;color:#fff!important;opacity:1!important}.rl td,.rl th{position:static!important;min-width:0!important}' +
+      '.rl.compacto table{font-size:8px}.rl.compacto td,.rl.compacto th{padding:3px 4px}.rl.compacto td:first-child{white-space:nowrap}' +
+      '.rl-nota{font-size:9px;color:#5b6b70;margin:10px 0 0}' +
+      '.rl-assin{display:flex;justify-content:flex-end;margin-top:34px;break-inside:avoid}.rl-assin div{width:62mm;border-top:1px solid #333;text-align:center;padding-top:4px;font-size:10px;font-weight:700}.rl-assin small{font-weight:400;color:#5b6b70}' +
+      '.rl-rodape{display:flex;justify-content:space-between;margin-top:18px;padding-top:6px;border-top:1px solid #d6e2e0;font-size:8.5px;color:#7b8a8e}',
+    imprimir: (titulo, corpo, op) => {
+      const html = FU.relatorio(titulo, corpo, op);
+      // o título da aba vira o nome do arquivo ao "Salvar como PDF" e o cabeçalho da impressão
+      const tituloAba = document.title; document.title = titulo + ' — Edifício Valença';
+      const volta = () => { document.title = tituloAba; window.removeEventListener('afterprint', volta); };
+      window.addEventListener('afterprint', volta);
       if (window.bolPrintHTML) bolPrintHTML([html]);
+      return html;
     }
   };
   const css = document.createElement('style');

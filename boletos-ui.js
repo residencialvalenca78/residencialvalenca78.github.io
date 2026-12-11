@@ -122,12 +122,14 @@
     if (page === 'boletos') render();
   }
   function imprimirLista() {
-    const s = ' style="border:1px solid #999;padding:4px 6px"', r = ' style="border:1px solid #999;padding:4px 6px;text-align:right"';
     const tot = BL.links.reduce((t, x) => t + Number(x.valor_centavos), 0);
-    window.FinUtil.imprimir('Boletos a emitir — ' + nomeMes(BL.mes), '<table style="border-collapse:collapse;width:100%;font-size:12px"><thead><tr><th' + s + '>Apto</th><th' + s + '>Vencimento</th><th' + r + '>Valor</th><th' + s + '>Composição</th></tr></thead><tbody>' +
-      BL.links.map(x => '<tr><td' + s + '><b>' + esc(x.unidade) + '</b></td><td' + s + '>' + fmtData(String(x.vencimento).slice(0, 10)) + '</td><td' + r + '><b>' + reais(x.valor_centavos) + '</b></td><td' + s + '>' +
-        BL.itens.filter(i => i.cobranca_id === x.cobranca_id).map(i => esc(i.descricao || TIPOS[i.tipo] || i.tipo) + ' ' + reais(i.valor_centavos)).join(' · ') + '</td></tr>').join('') +
-      '<tr><td' + s + ' colspan="2"><b>Total</b></td><td' + r + '><b>' + reais(tot) + '</b></td><td' + s + '></td></tr></tbody></table>');
+    const venc = BL.links.length ? fmtData(String(BL.links[0].vencimento).slice(0, 10)) : '—';
+    window.FinUtil.imprimir('Boletos a emitir — ' + nomeMes(BL.mes), '<table><thead><tr><th style="width:60px">Apto</th><th style="width:80px">Vencimento</th><th>Composição</th><th class="n" style="width:95px">Valor</th></tr></thead><tbody>' +
+      (BL.links.length ? BL.links.map(x => '<tr><td><b>' + esc(x.unidade) + '</b></td><td>' + fmtData(String(x.vencimento).slice(0, 10)) + '</td><td>' +
+        BL.itens.filter(i => i.cobranca_id === x.cobranca_id).map(i => esc(i.descricao || TIPOS[i.tipo] || i.tipo) + ' <span class="muted">' + reais(i.valor_centavos) + '</span>').join(' · ') + '</td><td class="n"><b>' + reais(x.valor_centavos) + '</b></td></tr>').join('') +
+        '<tr class="tot"><td colspan="3">Total (' + BL.links.length + ' unidades)</td><td class="n">' + reais(tot) + '</td></tr>'
+        : '<tr><td colspan="4" class="vazio">Nenhum boleto para este mês.</td></tr>') + '</tbody></table>',
+      { sub: 'Cobrança mensal por unidade', kpis: [['Unidades', String(BL.links.length)], ['Vencimento', venc], ['Total a receber', reais(tot), 'destaque']] });
   }
   function bind() {
     const rt = $('bl-retry'); if (rt) rt.onclick = recarregar;

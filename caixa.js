@@ -353,17 +353,27 @@
   }
   function imprimir() {
     if (!CX.rel) return;
-    const [ano, mes] = CX.mes.split('-'), rel = CX.rel;
-    const lista = CX.rows.slice().reverse();
-    const html = '<div class="relmes" style="font:13px/1.45 Arial,sans-serif;color:#000;padding:18px"><h1 style="font-size:20px;margin:0 0 4px">Relatório mensal — ' + mes + '/' + ano + '</h1>' +
-      '<p style="margin:0 0 14px">Gerado em ' + new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) + ' por ' + esc(APP.perfil.nome) + '</p>' +
-      '<table style="border-collapse:collapse;width:100%;margin-bottom:14px">' + [['Saldo anterior', rel.saldo_anterior_centavos], ['Entradas do mês', rel.entradas_centavos], ['Saídas do mês', rel.saidas_centavos], ['Saldo do mês', rel.saldo_mes_centavos], ['Saldo final', rel.saldo_final_centavos]]
-        .map(x => '<tr><td style="border:1px solid #999;padding:5px 8px">' + x[0] + '</td><td style="border:1px solid #999;padding:5px 8px;text-align:right">' + reais(x[1]) + '</td></tr>').join('') + '</table>' +
-      '<h2 style="font-size:15px">Por categoria</h2><table style="border-collapse:collapse;width:100%;margin-bottom:14px"><tr><th style="border:1px solid #999;padding:4px 8px;text-align:left">Categoria</th><th style="border:1px solid #999;padding:4px 8px;text-align:right">Entradas</th><th style="border:1px solid #999;padding:4px 8px;text-align:right">Saídas</th></tr>' +
-      (rel.por_categoria || []).map(x => '<tr><td style="border:1px solid #999;padding:4px 8px">' + esc(x.categoria) + '</td><td style="border:1px solid #999;padding:4px 8px;text-align:right">' + reais(x.entradas_centavos) + '</td><td style="border:1px solid #999;padding:4px 8px;text-align:right">' + reais(x.saidas_centavos) + '</td></tr>').join('') + '</table>' +
-      '<h2 style="font-size:15px">Lançamentos</h2><table style="border-collapse:collapse;width:100%"><tr><th style="border:1px solid #999;padding:4px 6px;text-align:left">Data</th><th style="border:1px solid #999;padding:4px 6px;text-align:left">Descrição</th><th style="border:1px solid #999;padding:4px 6px;text-align:left">Doc.</th><th style="border:1px solid #999;padding:4px 6px;text-align:left">Categoria</th><th style="border:1px solid #999;padding:4px 6px;text-align:right">Valor</th></tr>' +
-      lista.map(r => '<tr><td style="border:1px solid #999;padding:4px 6px">' + fmtData(r.data_lancamento) + '</td><td style="border:1px solid #999;padding:4px 6px">' + (r.tipo === 'estorno' ? '[ESTORNO] ' : '') + esc(r.descricao) + (CX.anexos[r.id] ? ' [' + CX.anexos[r.id] + ' anexo(s)]' : '') + '</td><td style="border:1px solid #999;padding:4px 6px">' + esc(r.numero_documento || '') + '</td><td style="border:1px solid #999;padding:4px 6px">' + esc(r.categoria) + '</td><td style="border:1px solid #999;padding:4px 6px;text-align:right">' + (sinal(r) > 0 ? '+' : '−') + ' ' + reais(r.valor_centavos) + '</td></tr>').join('') + '</table></div>';
-    bolPrintHTML([html]);
+    const [ano, mes] = CX.mes.split('-'), rel = CX.rel, FU = window.FinUtil;
+    const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+    const lista = CX.rows.slice().reverse(), cats = rel.por_categoria || [];
+    const totE = cats.reduce((t, x) => t + Number(x.entradas_centavos || 0), 0), totS = cats.reduce((t, x) => t + Number(x.saidas_centavos || 0), 0);
+    const res = Number(rel.saldo_mes_centavos || 0);
+    const tabCat = '<h2>Resumo por categoria</h2><table><thead><tr><th>Categoria</th><th class="n">Entradas</th><th class="n">Saídas</th></tr></thead><tbody>' +
+      (cats.length ? cats.map(x => '<tr><td>' + esc(x.categoria) + '</td><td class="n pos">' + (Number(x.entradas_centavos) ? reais(x.entradas_centavos) : '<span class="muted">—</span>') + '</td><td class="n neg">' + (Number(x.saidas_centavos) ? reais(x.saidas_centavos) : '<span class="muted">—</span>') + '</td></tr>').join('') +
+        '<tr class="tot"><td>Total</td><td class="n pos">' + reais(totE) + '</td><td class="n neg">' + reais(totS) + '</td></tr>'
+        : '<tr><td colspan="3" class="vazio">Nenhuma movimentação neste mês.</td></tr>') + '</tbody></table>';
+    const tabLanc = '<h2>Lançamentos do mês</h2><table><thead><tr><th style="width:62px">Data</th><th>Descrição</th><th style="width:70px">Doc.</th><th style="width:130px">Categoria</th><th class="n" style="width:92px">Entrada</th><th class="n" style="width:92px">Saída</th></tr></thead><tbody>' +
+      (lista.length ? lista.map(r => { const v = reais(r.valor_centavos), ent = sinal(r) > 0;
+        return '<tr><td>' + fmtData(r.data_lancamento) + '</td><td>' + (r.tipo === 'estorno' ? '<b>[Estorno]</b> ' : '') + esc(r.descricao) + (CX.anexos[r.id] ? ' <span class="muted">· ' + CX.anexos[r.id] + ' anexo(s)</span>' : '') + '</td><td>' + esc(r.numero_documento || '') + '</td><td>' + esc(r.categoria) + '</td>' +
+          '<td class="n pos">' + (ent ? v : '') + '</td><td class="n neg">' + (ent ? '' : v) + '</td></tr>'; }).join('') +
+        '<tr class="tot"><td colspan="4">Total do mês (' + lista.length + ' lançamento' + (lista.length === 1 ? '' : 's') + ')</td><td class="n pos">' + reais(rel.entradas_centavos) + '</td><td class="n neg">' + reais(rel.saidas_centavos) + '</td></tr>'
+        : '<tr><td colspan="6" class="vazio">Nenhum lançamento registrado neste mês.</td></tr>') + '</tbody></table>';
+    FU.imprimir('Livro-caixa — ' + MESES[Number(mes) - 1] + '/' + ano, tabCat + tabLanc, {
+      sub: 'Relatório mensal da conta corrente',
+      kpis: [['Saldo anterior', reais(rel.saldo_anterior_centavos)], ['Entradas', reais(rel.entradas_centavos), 'pos'], ['Saídas', reais(rel.saidas_centavos), 'neg'],
+        ['Resultado do mês', reais(res), res < 0 ? 'neg' : 'pos'], ['Saldo final', reais(rel.saldo_final_centavos), 'destaque']],
+      nota: 'Valores do livro-caixa do sistema (regime de caixa). Correções são feitas por estorno, nunca por edição apagada.'
+    });
   }
 
   function bind() {
